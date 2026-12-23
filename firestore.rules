@@ -1,0 +1,265 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - users/{uid}: uid, email, displayName, photoURL, branch, year, collegeSerialNo, verificationStatus, role, createdAt
+// - admin_invites/{email}: email, grantedBy, createdAt
+// - lost_found_items/{itemId}: type, title, description, category, location, dateOccurred, imageDataUrl, tags, embedding, status, ownerId, ownerName, createdAt
+// - marketplace_listings/{listingId}: title, description, price, category, condition, imageDataUrl, tags, embedding, contactNote, status, ownerId, ownerName, createdAt
+// - communities/{communityId}: name, slug, description, category, ownerId, createdAt
+// - sphere_posts/{postId}: communityId, communityName, postType, title, body, tags, embedding, replyCount, ownerId, ownerName, createdAt
+// - sphere_comments/{commentId}: postId, body, ownerId, ownerName, createdAt
+// - notices/{noticeId}: title, summary, rawText, category, deadline, targetBranches, targetYears, eligibilityUnclear, status, ownerId, publishedByEmail, createdAt
+// - saved_notices/{saveId}: ownerId, noticeId, createdAt
+//
+// Access Matrix:
+// - users/{uid}: read -> owner or super_admin; create -> server only; update -> owner (branch, year, collegeSerialNo, verificationStatus only); delete -> super_admin
+// - admin_invites/{email}: read/write -> super_admin (peerly16@gmail.com) only
+// - lost_found_items, marketplace_listings, communities, sphere_posts, sphere_comments: read -> authenticated Gmail users; create -> ownerId == auth.uid; update/delete -> owner or admin
+// - notices: read -> published notices for authenticated Gmail users, all notices for admin; create/update/delete -> admin or super_admin
+// - saved_notices: read/create/delete -> ownerId == auth.uid
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.matches("^[^@]+@gmail[.]com$");
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isSuperAdmin() {
+      return isAuthenticated() && request.auth.token.email == 'peerly16@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSuperAdmin()
+        || (isAuthenticated() && exists(/databases/$(database)/documents/admin_invites/$(request.auth.token.email)));
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidUserUpdate(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'branch', 'year', 'collegeSerialNo', 'verificationStatus', 'role', 'createdAt'])
+        && data.uid is string && data.uid.size() <= 128
+        && data.email is string && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.get('photoURL', '') is string && data.get('photoURL', '').size() <= 500
+        && data.get('branch', '') is string && data.get('branch', '').size() <= 40
+        && data.get('year', '') is string && data.get('year', '').size() <= 20
+        && data.get('collegeSerialNo', '') is string && data.get('collegeSerialNo', '').size() <= 40
+        && data.get('verificationStatus', 'gmail_verified') in ['gmail_verified', 'psit_verified']
+        && data.role in ['student', 'admin', 'super_admin']
+        && data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidAdminInvite(data) {
+      return data.keys().hasAll(['email', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['email', 'grantedBy', 'createdAt'])
+        && data.email is string && data.email.size() <= 200 && data.email.matches("^[^@]+@gmail[.]com$")
+        && data.grantedBy is string && data.grantedBy.size() <= 200
+        && data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidLostFoundItem(data) {
+      return data.keys().hasAll(['type', 'title', 'description', 'category', 'location', 'status', 'ownerId', 'createdAt'])
+        && data.keys().hasOnly(['type', 'title', 'description', 'category', 'location', 'dateOccurred', 'imageDataUrl', 'tags', 'embedding', 'status', 'ownerId', 'ownerName', 'createdAt'])
+        && data.type in ['lost', 'found']
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 140
+        && data.description is string && data.description.size() > 0 && data.description.size() <= 1500
+        && data.category is string && data.category.size() <= 40
+        && data.location is string && data.location.size() > 0 && data.location.size() <= 120
+        && data.get('dateOccurred', '') is string && data.get('dateOccurred', '').size() <= 40
+        && data.get('imageDataUrl', '') is string && data.get('imageDataUrl', '').size() <= 600000
+        && data.get('tags', []) is list && data.get('tags', []).size() <= 15
+        && data.get('embedding', []) is list && data.get('embedding', []).size() <= 1024
+        && data.status in ['open', 'claimed', 'resolved']
+        && data.ownerId is string && data.ownerId.size() <= 128
+        && data.get('ownerName', '') is string && data.get('ownerName', '').size() <= 120
+        && data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidMarketplaceListing(data) {
+      return data.keys().hasAll(['title', 'description', 'price', 'category', 'condition', 'status', 'ownerId', 'createdAt'])
+        && data.keys().hasOnly(['title', 'description', 'price', 'category', 'condition', 'imageDataUrl', 'tags', 'embedding', 'contactNote', 'status', 'ownerId', 'ownerName', 'createdAt'])
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 140
+        && data.description is string && data.description.size() > 0 && data.description.size() <= 1500
+        && data.price is number && data.price >= 0 && data.price <= 500000
+        && data.category is string && data.category.size() <= 40
+        && data.condition in ['Like New', 'Good', 'Used']
+        && data.get('imageDataUrl', '') is string && data.get('imageDataUrl', '').size() <= 600000
+        && data.get('tags', []) is list && data.get('tags', []).size() <= 15
+        && data.get('embedding', []) is list && data.get('embedding', []).size() <= 1024
+        && data.get('contactNote', '') is string && data.get('contactNote', '').size() <= 200
+        && data.status in ['available', 'reserved', 'sold']
+        && data.ownerId is string && data.ownerId.size() <= 128
+        && data.get('ownerName', '') is string && data.get('ownerName', '').size() <= 120
+        && data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidCommunity(data) {
+      return data.keys().hasAll(['name', 'slug', 'description', 'ownerId', 'createdAt'])
+        && data.keys().hasOnly(['name', 'slug', 'description', 'category', 'ownerId', 'createdAt'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 60
+        && data.slug is string && data.slug.size() > 0 && data.slug.size() <= 60
+        && data.description is string && data.description.size() <= 300
+        && data.get('category', '') is string && data.get('category', '').size() <= 40
+        && data.ownerId is string && data.ownerId.size() <= 128
+        && data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidSpherePost(data) {
+      return data.keys().hasAll(['communityId', 'communityName', 'postType', 'title', 'body', 'replyCount', 'ownerId', 'createdAt'])
+        && data.keys().hasOnly(['communityId', 'communityName', 'postType', 'title', 'body', 'tags', 'embedding', 'replyCount', 'ownerId', 'ownerName', 'createdAt'])
+        && data.communityId is string && data.communityId.size() <= 128
+        && data.communityName is string && data.communityName.size() <= 60
+        && data.postType in ['question', 'discussion', 'team_up']
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 180
+        && data.body is string && data.body.size() > 0 && data.body.size() <= 4000
+        && data.get('tags', []) is list && data.get('tags', []).size() <= 15
+        && data.get('embedding', []) is list && data.get('embedding', []).size() <= 1024
+        && data.replyCount is number && data.replyCount >= 0
+        && data.ownerId is string && data.ownerId.size() <= 128
+        && data.get('ownerName', '') is string && data.get('ownerName', '').size() <= 120
+        && data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidSphereComment(data) {
+      return data.keys().hasAll(['postId', 'body', 'ownerId', 'ownerName', 'createdAt'])
+        && data.keys().hasOnly(['postId', 'body', 'ownerId', 'ownerName', 'createdAt'])
+        && data.postId is string && data.postId.size() <= 128
+        && data.body is string && data.body.size() > 0 && data.body.size() <= 2000
+        && data.ownerId is string && data.ownerId.size() <= 128
+        && data.ownerName is string && data.ownerName.size() <= 120
+        && data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidNotice(data) {
+      return data.keys().hasAll(['title', 'summary', 'category', 'status', 'ownerId', 'createdAt'])
+        && data.keys().hasOnly(['title', 'summary', 'rawText', 'category', 'deadline', 'targetBranches', 'targetYears', 'eligibilityUnclear', 'reminderMessage', 'attachmentDataUrl', 'attachmentName', 'attachmentType', 'status', 'ownerId', 'publishedByEmail', 'createdAt'])
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 180
+        && data.summary is string && data.summary.size() > 0 && data.summary.size() <= 1000
+        && data.get('rawText', '') is string && data.get('rawText', '').size() <= 6000
+        && data.category is string && data.category.size() <= 40
+        && data.get('deadline', '') is string && data.get('deadline', '').size() <= 60
+        && data.get('targetBranches', []) is list && data.get('targetBranches', []).size() <= 20
+        && data.get('targetYears', []) is list && data.get('targetYears', []).size() <= 10
+        && data.get('eligibilityUnclear', false) is bool
+        && data.get('reminderMessage', '') is string && data.get('reminderMessage', '').size() <= 400
+        && data.get('attachmentDataUrl', '') is string && data.get('attachmentDataUrl', '').size() <= 600000
+        && data.get('attachmentName', '') is string && data.get('attachmentName', '').size() <= 140
+        && data.get('attachmentType', '') is string && data.get('attachmentType', '').size() <= 60
+        && data.status in ['published', 'needs_review']
+        && data.ownerId is string && data.ownerId.size() <= 128
+        && data.get('publishedByEmail', '') is string && data.get('publishedByEmail', '').size() <= 200
+        && data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidSavedNotice(data) {
+      return data.keys().hasAll(['ownerId', 'noticeId', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'noticeId', 'createdAt'])
+        && data.ownerId is string && data.ownerId.size() <= 128
+        && data.noticeId is string && data.noticeId.size() <= 128
+        && data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isSuperAdmin();
+      allow create: if false;
+      allow update: if isOwner(userId)
+        && isValidUserUpdate(request.resource.data)
+        && areImmutableFieldsUnchanged(['uid', 'email', 'role', 'createdAt']);
+      allow delete: if isSuperAdmin();
+    }
+
+    match /admin_invites/{inviteEmail} {
+      allow read: if isSuperAdmin();
+      allow create, update: if isSuperAdmin() && isValidAdminInvite(request.resource.data);
+      allow delete: if isSuperAdmin();
+    }
+
+    match /lost_found_items/{itemId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidLostFoundItem(request.resource.data);
+      allow update: if isAuthenticated()
+        && (resource.data.ownerId == request.auth.uid || isAdmin())
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidLostFoundItem(request.resource.data);
+      allow delete: if isAuthenticated() && (resource.data.ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /marketplace_listings/{listingId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidMarketplaceListing(request.resource.data);
+      allow update: if isAuthenticated()
+        && (resource.data.ownerId == request.auth.uid || isAdmin())
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidMarketplaceListing(request.resource.data);
+      allow delete: if isAuthenticated() && (resource.data.ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /communities/{communityId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidCommunity(request.resource.data);
+      allow update: if isAdmin() && areImmutableFieldsUnchanged(['ownerId', 'createdAt']) && isValidCommunity(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /sphere_posts/{postId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.replyCount == 0
+        && isValidSpherePost(request.resource.data);
+      allow update: if isAuthenticated()
+        && (
+          ((resource.data.ownerId == request.auth.uid || isAdmin()) && areImmutableFieldsUnchanged(['ownerId', 'createdAt', 'replyCount']) && isValidSpherePost(request.resource.data))
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replyCount']) && request.resource.data.replyCount == resource.data.get('replyCount', 0) + 1)
+        );
+      allow delete: if isAuthenticated() && (resource.data.ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /sphere_comments/{commentId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidSphereComment(request.resource.data);
+      allow update: if isAuthenticated()
+        && (resource.data.ownerId == request.auth.uid || isAdmin())
+        && areImmutableFieldsUnchanged(['postId', 'ownerId', 'createdAt'])
+        && isValidSphereComment(request.resource.data);
+      allow delete: if isAuthenticated() && (resource.data.ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /notices/{noticeId} {
+      allow get, list: if isAuthenticated() && (resource.data.status == 'published' || isAdmin());
+      allow create: if isAdmin()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidNotice(request.resource.data);
+      allow update: if isAdmin()
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidNotice(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /saved_notices/{saveId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidSavedNotice(request.resource.data);
+      allow update: if false;
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+  }
+}

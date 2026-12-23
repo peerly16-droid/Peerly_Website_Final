@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-serif: 'Instrument Serif', Georgia, serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+    /* Day Mode (Warm Editorial Paper) */
+    --bg-page: #F6F5F0;
+    --bg-card: #FFFFFF;
+    --bg-subtle: #EEEDE7;
+    --bg-nav: rgba(246, 245, 240, 0.88);
+    --text-main: #14151A;
+    --text-muted: #5C5F6A;
+    --border-hairline: #E2E0D8;
+    --accent-primary: #D95D39;
+    --accent-ink: #14151A;
+  }
+
+  html.dark {
+    /* Night Mode (Warm Charcoal Obsidian — No Blue Tint) */
+    --bg-page: #0E0F12;
+    --bg-card: #16181D;
+    --bg-subtle: #1F2229;
+    --bg-nav: rgba(14, 15, 18, 0.88);
+    --text-main: #F3F4F6;
+    --text-muted: #9CA3AF;
+    --border-hairline: #272A33;
+    --accent-primary: #F0714B;
+    --accent-ink: #F3F4F6;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--bg-page);
+    color: var(--text-main);
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  .font-serif-display {
+    font-family: var(--font-serif);
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.surface-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+}
+
+.surface-subtle {
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.text-muted {
+  color: var(--text-muted);
+}
+
+/* Subtle dot grid texture for hero */
+.campus-grid-bg {
+  background-image: radial-gradient(var(--border-hairline) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(120, 120, 130, 0.3);
+  border-radius: 9999px;
+}

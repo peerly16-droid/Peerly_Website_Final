@@ -1,0 +1,193 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "PSIT student or administrator profile authenticated via Gmail",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200, "pattern": "^[^@]+@gmail\\.com$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "branch": { "type": "string", "maxLength": 40 },
+        "year": { "type": "string", "maxLength": 20 },
+        "collegeSerialNo": { "type": "string", "maxLength": 40 },
+        "verificationStatus": { "type": "string", "maxLength": 30 },
+        "role": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt"]
+    },
+    "AdminInvite": {
+      "title": "Admin Invite",
+      "description": "Gmail addresses granted admin privileges by the Super Admin",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 200, "pattern": "^[^@]+@gmail\\.com$" },
+        "grantedBy": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["email", "grantedBy", "createdAt"]
+    },
+    "LostFoundItem": {
+      "title": "FindIT Lost or Found Item",
+      "description": "Campus lost or found item report with AI tags and embedding",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "maxLength": 10 },
+        "title": { "type": "string", "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "category": { "type": "string", "maxLength": 40 },
+        "location": { "type": "string", "maxLength": 120 },
+        "dateOccurred": { "type": "string", "maxLength": 40 },
+        "imageDataUrl": { "type": "string", "maxLength": 600000 },
+        "tags": { "type": "array" },
+        "embedding": { "type": "array" },
+        "status": { "type": "string", "maxLength": 20 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "ownerName": { "type": "string", "maxLength": 120 },
+        "ownerEmail": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["type", "title", "description", "category", "location", "status", "ownerId", "createdAt"]
+    },
+    "MarketplaceListing": {
+      "title": "Peer Marketplace Listing",
+      "description": "Pre-owned campus item for direct peer-to-peer exchange",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "price": { "type": "number" },
+        "category": { "type": "string", "maxLength": 40 },
+        "condition": { "type": "string", "maxLength": 30 },
+        "imageDataUrl": { "type": "string", "maxLength": 600000 },
+        "tags": { "type": "array" },
+        "embedding": { "type": "array" },
+        "contactNote": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "maxLength": 20 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "ownerName": { "type": "string", "maxLength": 120 },
+        "ownerEmail": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["title", "description", "price", "category", "condition", "status", "ownerId", "createdAt"]
+    },
+    "Community": {
+      "title": "CollegeSphere Community",
+      "description": "Topic-based student community",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 60 },
+        "slug": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 300 },
+        "category": { "type": "string", "maxLength": 40 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["name", "slug", "description", "ownerId", "createdAt"]
+    },
+    "SpherePost": {
+      "title": "CollegeSphere Post",
+      "description": "Question, discussion, or team-up post in a community",
+      "type": "object",
+      "properties": {
+        "communityId": { "type": "string", "maxLength": 128 },
+        "communityName": { "type": "string", "maxLength": 60 },
+        "postType": { "type": "string", "maxLength": 20 },
+        "title": { "type": "string", "maxLength": 180 },
+        "body": { "type": "string", "maxLength": 4000 },
+        "tags": { "type": "array" },
+        "embedding": { "type": "array" },
+        "replyCount": { "type": "number" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "ownerName": { "type": "string", "maxLength": 120 },
+        "ownerEmail": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["communityId", "communityName", "postType", "title", "body", "ownerId", "createdAt"]
+    },
+    "SphereComment": {
+      "title": "CollegeSphere Comment",
+      "description": "Reply on a CollegeSphere post",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string", "maxLength": 128 },
+        "body": { "type": "string", "maxLength": 2000 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "ownerName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["postId", "body", "ownerId", "ownerName", "createdAt"]
+    },
+    "Notice": {
+      "title": "Smart Notice",
+      "description": "Official campus notice with AI-extracted deadline and audience",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 180 },
+        "summary": { "type": "string", "maxLength": 1000 },
+        "rawText": { "type": "string", "maxLength": 6000 },
+        "category": { "type": "string", "maxLength": 40 },
+        "deadline": { "type": "string", "maxLength": 60 },
+        "targetBranches": { "type": "array" },
+        "targetYears": { "type": "array" },
+        "eligibilityUnclear": { "type": "boolean" },
+        "status": { "type": "string", "maxLength": 20 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "publishedByEmail": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["title", "summary", "category", "status", "ownerId", "createdAt"]
+    },
+    "SavedNotice": {
+      "title": "Saved Notice",
+      "description": "Student bookmark for a Smart Notice",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "noticeId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "noticeId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": "UserProfile",
+      "description": "User profiles keyed by Firebase Auth UID"
+    },
+    "/admin_invites/{email}": {
+      "schema": "AdminInvite",
+      "description": "Admin role grants keyed by lowercase Gmail address"
+    },
+    "/lost_found_items/{itemId}": {
+      "schema": "LostFoundItem",
+      "description": "FindIT lost and found item reports"
+    },
+    "/marketplace_listings/{listingId}": {
+      "schema": "MarketplaceListing",
+      "description": "Peer Marketplace pre-owned listings"
+    },
+    "/communities/{communityId}": {
+      "schema": "Community",
+      "description": "CollegeSphere topic communities"
+    },
+    "/sphere_posts/{postId}": {
+      "schema": "SpherePost",
+      "description": "CollegeSphere Q&A and discussion posts"
+    },
+    "/sphere_comments/{commentId}": {
+      "schema": "SphereComment",
+      "description": "Replies to CollegeSphere posts"
+    },
+    "/notices/{noticeId}": {
+      "schema": "Notice",
+      "description": "Smart Notices uploaded by admins"
+    },
+    "/saved_notices/{saveId}": {
+      "schema": "SavedNotice",
+      "description": "Bookmarked notices per student"
+    }
+  }
+}
